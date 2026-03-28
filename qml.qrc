@@ -1,0 +1,7 @@
+<RCC>
+    <qresource prefix="/">
+        <file>main.qml</file>
+        <file>TimePicker.qml</file>
+        <file>WheelPicker.qml</file>
+    </qresource>
+</RCC>
