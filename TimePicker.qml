@@ -17,13 +17,22 @@ TextField {
 
     signal accepted(int hour, int minute, int second)
     signal canceled()
+    property bool suppressPopupOpen: false
+
+    function blurField() {
+        root.focus = false
+        if (root.Window.window && root.Window.window.contentItem) {
+            root.Window.window.contentItem.forceActiveFocus(Qt.OtherFocusReason)
+        }
+    }
+
     hoverEnabled: true
     placeholderText: "HH:MM:SS"
     inputMask: "99:99:99;_"
     selectByMouse: true
     implicitHeight: 56
     implicitWidth: 22
-    rightPadding: 38
+    rightPadding: 12
     leftPadding: 12
     font.pixelSize: 17
     color: "#212121"
@@ -33,6 +42,12 @@ TextField {
         property: "text"
         value: root.timeString
         when: !root.activeFocus
+    }
+
+    onActiveFocusChanged: {
+        if (activeFocus && !popup.visible && !suppressPopupOpen) {
+            popup.open()
+        }
     }
 
     background: Rectangle {
@@ -68,30 +83,6 @@ TextField {
         accepted(hour, minute, second)
     }
 
-    Rectangle {
-        width: 28
-        height: 28
-        radius: 14
-        anchors.right: parent.right
-        anchors.rightMargin: 6
-        anchors.verticalCenter: parent.verticalCenter
-        color: popupTap.pressed ? "#DCE2F8" : "transparent"
-
-        Label {
-            anchors.centerIn: parent
-            text: "v"
-            color: popup.visible ? "#3F51B5" : "#757575"
-            font.pixelSize: 12
-        }
-
-        MouseArea {
-            id: popupTap
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: popup.open()
-        }
-    }
-
     Keys.onPressed: {
         if (event.key === Qt.Key_F4 || (event.key === Qt.Key_Down && (event.modifiers & Qt.AltModifier))) {
             popup.open()
@@ -105,16 +96,17 @@ TextField {
         width: root.width
         height: 290
         modal: false
-        focus: true
+        focus: false
         padding: 0
         enter: Transition {}
         exit: Transition {}
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
         property int draftHour: root.hour
         property int draftMinute: root.minute
         property int draftSecond: root.second
         property int wheelSyncToken: 0
+        property bool acceptedByOk: false
 
         x: {
             if (!parent) {
@@ -136,12 +128,23 @@ TextField {
         }
 
         onAboutToShow: {
+            acceptedByOk = false
             draftHour = root.hour
             draftMinute = root.minute
             draftSecond = root.second
         }
+        onAboutToHide: {
+            root.suppressPopupOpen = true
+        }
 
         onOpened: wheelSyncToken += 1
+        onClosed: {
+            if (!acceptedByOk) {
+                root.canceled()
+            }
+            root.blurField()
+            Qt.callLater(function() { root.suppressPopupOpen = false })
+        }
 
         background: Rectangle {
             radius: 12
@@ -242,13 +245,13 @@ TextField {
                     flat: true
                     onClicked: {
                         popup.close()
-                        root.canceled()
                     }
                 }
 
                 Button {
                     text: qsTr("OK")
                     onClicked: {
+                        popup.acceptedByOk = true
                         root.hour = popup.draftHour
                         root.minute = popup.draftMinute
                         root.second = popup.draftSecond
