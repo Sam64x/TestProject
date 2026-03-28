@@ -19,13 +19,6 @@ TextField {
     signal canceled()
     property bool suppressPopupOpen: false
 
-    function blurField() {
-        root.focus = false
-        if (root.Window.window && root.Window.window.contentItem) {
-            root.Window.window.contentItem.forceActiveFocus(Qt.OtherFocusReason)
-        }
-    }
-
     hoverEnabled: true
     placeholderText: "HH:MM:SS"
     inputMask: "99:99:99;_"
@@ -142,7 +135,7 @@ TextField {
             if (!acceptedByOk) {
                 root.canceled()
             }
-            root.blurField()
+            root.focus = false
             Qt.callLater(function() { root.suppressPopupOpen = false })
         }
 
