@@ -1,6 +1,6 @@
 import QtQuick 2.11
 import QtQml 2.3
-import QtQuick.Controls 2.5
+import QtQuick.Controls 2.4
 import QtQuick.Layouts 1.3
 import QtQuick.Window 2.11
 
@@ -17,47 +17,54 @@ TextField {
 
     signal accepted(int hour, int minute, int second)
     signal canceled()
-
     hoverEnabled: true
-    text: timeString
     placeholderText: "HH:MM:SS"
     inputMask: "99:99:99;_"
     selectByMouse: true
     implicitHeight: 56
-    implicitWidth: 220
+    implicitWidth: 22
     rightPadding: 38
     leftPadding: 12
     font.pixelSize: 17
     color: "#212121"
 
+    Binding {
+        target: root
+        property: "text"
+        value: root.timeString
+        when: !root.activeFocus
+    }
 
     background: Rectangle {
         radius: 8
         color: "#FAFAFA"
-        border.width: root.activeFocus || pickerPopup.visible ? 2 : 1
-        border.color: root.activeFocus || pickerPopup.visible
-                      ? "#3F51B5"
-                      : (root.hovered ? "#9E9E9E" : "#BDBDBD")
+        border.width: root.activeFocus || popup.visible ? 2 : 1
+        border.color: root.activeFocus || popup.visible ? "#3F51B5" : (root.hovered ? "#9E9E9E" : "#BDBDBD")
     }
 
     onEditingFinished: {
-        var match = /^(\d{2}):(\d{2}):(\d{2})$/.exec(text)
-        if (!match) {
+        var parts = text.split(":")
+        if (parts.length !== 3) {
             text = timeString
             return
         }
 
-        var parsedHour = Number(match[1])
-        var parsedMinute = Number(match[2])
-        var parsedSecond = Number(match[3])
-        if (parsedHour > 23 || parsedMinute > 59 || parsedSecond > 59) {
+        var nextHour = Number(parts[0])
+        var nextMinute = Number(parts[1])
+        var nextSecond = Number(parts[2])
+        var valid = !isNaN(nextHour) && !isNaN(nextMinute) && !isNaN(nextSecond)
+                    && nextHour >= 0 && nextHour <= 23
+                    && nextMinute >= 0 && nextMinute <= 59
+                    && nextSecond >= 0 && nextSecond <= 59
+
+        if (!valid) {
             text = timeString
             return
         }
 
-        hour = parsedHour
-        minute = parsedMinute
-        second = parsedSecond
+        hour = nextHour
+        minute = nextMinute
+        second = nextSecond
         accepted(hour, minute, second)
     }
 
@@ -73,7 +80,7 @@ TextField {
         Label {
             anchors.centerIn: parent
             text: "v"
-            color: pickerPopup.visible ? "#3F51B5" : "#757575"
+            color: popup.visible ? "#3F51B5" : "#757575"
             font.pixelSize: 12
         }
 
@@ -81,24 +88,21 @@ TextField {
             id: popupTap
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                root.forceActiveFocus()
-                pickerPopup.open()
-            }
+            onClicked: popup.open()
         }
     }
 
     Keys.onPressed: {
         if (event.key === Qt.Key_F4 || (event.key === Qt.Key_Down && (event.modifiers & Qt.AltModifier))) {
-            pickerPopup.open()
+            popup.open()
             event.accepted = true
         }
     }
 
     Popup {
-        id: pickerPopup
+        id: popup
         parent: root.Window.window ? root.Window.window.contentItem : root
-        width: 312
+        width: root.width
         height: 290
         modal: false
         focus: true
@@ -110,6 +114,7 @@ TextField {
         property int draftHour: root.hour
         property int draftMinute: root.minute
         property int draftSecond: root.second
+        property int wheelSyncToken: 0
 
         x: {
             if (!parent) {
@@ -136,7 +141,7 @@ TextField {
             draftSecond = root.second
         }
 
-        onClosed: root.forceActiveFocus()
+        onOpened: wheelSyncToken += 1
 
         background: Rectangle {
             radius: 12
@@ -173,8 +178,9 @@ TextField {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         count: 24
-                        value: pickerPopup.draftHour
-                        onValueChanged: pickerPopup.draftHour = value
+                        value: popup.draftHour
+                        refreshToken: popup.wheelSyncToken
+                        onValueRequested: popup.draftHour = value
                     }
 
                     Label {
@@ -188,8 +194,9 @@ TextField {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         count: 60
-                        value: pickerPopup.draftMinute
-                        onValueChanged: pickerPopup.draftMinute = value
+                        value: popup.draftMinute
+                        refreshToken: popup.wheelSyncToken
+                        onValueRequested: popup.draftMinute = value
                     }
 
                     Label {
@@ -203,8 +210,9 @@ TextField {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         count: 60
-                        value: pickerPopup.draftSecond
-                        onValueChanged: pickerPopup.draftSecond = value
+                        value: popup.draftSecond
+                        refreshToken: popup.wheelSyncToken
+                        onValueRequested: popup.draftSecond = value
                     }
                 }
             }
@@ -212,6 +220,18 @@ TextField {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
+
+                Button {
+                    text: qsTr("Время сейчас")
+                    flat: true
+                    onClicked: {
+                        var now = new Date()
+                        popup.draftHour = now.getHours()
+                        popup.draftMinute = now.getMinutes()
+                        popup.draftSecond = now.getSeconds()
+                        popup.wheelSyncToken += 1
+                    }
+                }
 
                 Item {
                     Layout.fillWidth: true
@@ -221,7 +241,7 @@ TextField {
                     text: qsTr("Cancel")
                     flat: true
                     onClicked: {
-                        pickerPopup.close()
+                        popup.close()
                         root.canceled()
                     }
                 }
@@ -229,10 +249,10 @@ TextField {
                 Button {
                     text: qsTr("OK")
                     onClicked: {
-                        root.hour = pickerPopup.draftHour
-                        root.minute = pickerPopup.draftMinute
-                        root.second = pickerPopup.draftSecond
-                        pickerPopup.close()
+                        root.hour = popup.draftHour
+                        root.minute = popup.draftMinute
+                        root.second = popup.draftSecond
+                        popup.close()
                         root.accepted(root.hour, root.minute, root.second)
                     }
                 }

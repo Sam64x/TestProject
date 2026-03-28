@@ -4,8 +4,8 @@ import QtQuick.Layouts 1.3
 
 ApplicationWindow {
     id: window
-    width: 640
-    height: 480
+    width: 1000
+    height: 1000
     visible: true
     title: qsTr("Time Picker Demo")
 
